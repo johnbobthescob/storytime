@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STORYCOACH // KALLAWAY EDITION</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="importmap">
+      { "imports": { "@google/generative-ai": "https://esm.run/@google/generative-ai" } }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;700&family=JetBrains+Mono&display=swap');
+        body { background: #050505; color: #fff; font-family: 'Space Grotesk', sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .neon-text { color: #00f3ff; text-shadow: 0 0 10px rgba(0,243,255,0.5); }
+        .record-pulse { animation: pulse 1.5s infinite; background: #ff004c !important; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0px rgba(255,0,76,0.7); } 100% { box-shadow: 0 0 0 20px rgba(255,0,76,0); } }
+    </style>
+</head>
+<body class="p-4 md:p-10 min-h-screen flex flex-col items-center">
+
+    <div class="w-full max-w-4xl flex justify-between items-center mb-12">
+        <div class="font-black text-2xl tracking-tighter uppercase italic">
+            Story<span class="neon-text">Coach</span> <span class="text-xs font-mono not-italic text-gray-500">v3.0.K</span>
+        </div>
+        <div id="status" class="text-[10px] font-mono text-gray-500 flex items-center gap-2">
+            <div id="statusDot" class="w-2 h-2 rounded-full bg-red-500"></div>
+            OFFLINE_STATION
+        </div>
+    </div>
+
+    <div id="setup" class="glass p-8 rounded-2xl w-full max-w-md text-center">
+        <h2 class="text-xl font-bold mb-4">INITIALIZE COACH</h2>
+        <input type="password" id="key" placeholder="Enter Gemini API Key" class="w-full bg-black border border-gray-800 p-3 rounded-lg mb-4 text-center font-mono">
+        <button onclick="initApp()" class="w-full bg-white text-black font-bold py-3 rounded-lg hover:bg-cyan-400 transition">ACTIVATE SYSTEM</button>
+    </div>
+
+    <div id="main" class="hidden w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <div class="space-y-6">
+            <div class="glass p-6 rounded-2xl">
+                <label class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4 block">Current Prompt</label>
+                <div id="prompt" class="text-2xl font-bold leading-tight">"Tell a story about a time you had to pivot mid-project."</div>
+                <button onclick="newPrompt()" class="mt-4 text-xs text-cyan-400 font-mono hover:underline">RE-ROLL PROMPT</button>
+            </div>
+
+            <div class="flex flex-col items-center glass p-10 rounded-2xl relative overflow-hidden">
+                <button id="micBtn" class="w-24 h-24 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition active:scale-95 shadow-2xl">
+                    <svg id="micIcon" class="w-10 h-10" fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4z"></path><path d="M4 8a1 1 0 012 0v1a4 4 0 008 0V8a1 1 0 112 0v1a6 6 0 11-12 0V8z"></path></svg>
+                </button>
+                <div id="timer" class="mt-6 font-mono text-2xl font-bold">00:00</div>
+                <p id="hint" class="text-gray-500 text-xs mt-2 uppercase font-mono">Press to start "Kallaway" Analysis</p>
+            </div>
+        </div>
+
+        <div class="glass rounded-2xl p-6 flex flex-col min-h-[400px]">
+            <div class="flex justify-between items-center mb-6 border-b border-gray-800 pb-4">
+                <h3 class="font-bold uppercase tracking-widest text-sm">Session Feedback</h3>
+                <div id="thinking" class="hidden flex items-center gap-2">
+                    <div class="w-2 h-2 bg-cyan-400 rounded-full animate-ping"></div>
+                    <span class="text-[10px] font-mono text-cyan-400">ANALYZING RHYTHM...</span>
+                </div>
+            </div>
+            <div id="feedback" class="font-mono text-sm text-gray-400 space-y-4 leading-relaxed">
+                Waiting for audio input...
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { GoogleGenerativeAI } from "@google/generative-ai";
+
+        let ai, model, mediaRecorder, chunks = [];
+        let timer, seconds = 0;
+
+        // SYSTEM INSTRUCTIONS (Kallaway's Principles)
+        const systemPrompt = `
+            You are a 2026-era Storytelling Coach. You judge audio based on Kallaway's 6 Storytelling Principles:
+            1. THE DANCE: Use 'But/Therefore' logic. No 'And Then'.
+            2. RHYTHM: Sentence length variety.
+            3. TONE: Conversational, friend-to-friend.
+            4. DIRECTION: Memorable ending (The Last Dab).
+            5. LENS: Unique angle on a topic.
+            6. THE HOOK: Punchy first 3 seconds.
+
+            Evaluate the audio and provide a strict, tactical critique. 
+            Highlight the specific principle they missed. Be brief but brutal.
+        `;
+
+        window.initApp = () => {
+            const key = document.getElementById('key').value;
+            if(!key) return;
+            ai = new GoogleGenerativeAI(key);
+            // Using 3.0 Flash with System Instructions
+            model = ai.getGenerativeModel({ 
+                model: "gemini-3-flash-preview",
+                systemInstruction: systemPrompt 
+            });
+            document.getElementById('setup').classList.add('hidden');
+            document.getElementById('main').classList.remove('hidden');
+            document.getElementById('statusDot').className = "w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_10px_#00f3ff]";
+            document.getElementById('status').innerText = "STATION_ACTIVE";
+        };
+
+        const micBtn = document.getElementById('micBtn');
+        let isRecording = false;
+
+        micBtn.onclick = async () => {
+            if(!isRecording) {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                chunks = [];
+                mediaRecorder.ondataavailable = e => chunks.push(e.data);
+                mediaRecorder.onstop = () => processAudio();
+                mediaRecorder.start();
+                
+                isRecording = true;
+                micBtn.classList.add('record-pulse');
+                startTimer();
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                micBtn.classList.remove('record-pulse');
+                stopTimer();
+            }
+        };
+
+        async function processAudio() {
+            document.getElementById('thinking').classList.remove('hidden');
+            document.getElementById('feedback').innerHTML = "Uploading to Gemini 3.0 clusters...";
+            
+            const blob = new Blob(chunks, { type: 'audio/mp3' });
+            const reader = new FileReader();
+            reader.readAsDataURL(blob);
+            reader.onloadend = async () => {
+                const base64Data = reader.result.split(',')[1];
+                
+                try {
+                    const result = await model.generateContent([
+                        "Analyze my story against the Kallaway Marking Key.",
+                        { inlineData: { mimeType: "audio/mp3", data: base64Data } }
+                    ]);
+                    document.getElementById('feedback').innerHTML = result.response.text();
+                } catch (e) {
+                    document.getElementById('feedback').innerText = "CRITICAL_ERROR: " + e.message;
+                } finally {
+                    document.getElementById('thinking').classList.add('hidden');
+                }
+            };
+        }
+
+        window.newPrompt = () => {
+            const prompts = [
+                "Explain a hard concept to a 5-year old.",
+                "Tell a story about the first dollar you ever earned.",
+                "Describe a mistake that turned into a blessing.",
+                "Pitch a product that doesn't exist yet."
+            ];
+            document.getElementById('prompt').innerText = `"${prompts[Math.floor(Math.random()*prompts.length)]}"`;
+        };
+
+        function startTimer() {
+            seconds = 0;
+            timer = setInterval(() => {
+                seconds++;
+                const m = Math.floor(seconds/60).toString().padStart(2,'0');
+                const s = (seconds%60).toString().padStart(2,'0');
+                document.getElementById('timer').innerText = `${m}:${s}`;
+            }, 1000);
+        }
+
+        function stopTimer() { clearInterval(timer); }
+    </script>
+</body>
+</html>
