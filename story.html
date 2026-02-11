@@ -1,175 +1,755 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>STORYCOACH // KALLAWAY EDITION</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script type="importmap">
-      { "imports": { "@google/generative-ai": "https://esm.run/@google/generative-ai" } }
-    </script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;700&family=JetBrains+Mono&display=swap');
-        body { background: #050505; color: #fff; font-family: 'Space Grotesk', sans-serif; }
-        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
-        .neon-text { color: #00f3ff; text-shadow: 0 0 10px rgba(0,243,255,0.5); }
-        .record-pulse { animation: pulse 1.5s infinite; background: #ff004c !important; }
-        @keyframes pulse { 0% { box-shadow: 0 0 0 0px rgba(255,0,76,0.7); } 100% { box-shadow: 0 0 0 20px rgba(255,0,76,0); } }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StoryCoach — Practical Storytelling Trainer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap');
+
+    body {
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 10%, #1d1d3f 0%, #0a0a12 45%, #050505 100%);
+      color: #f5f7fb;
+      min-height: 100vh;
+    }
+
+    .glass {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(10px);
+    }
+
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    .pill {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.05);
+      color: #dae4f2;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .recording {
+      animation: pulse 1.2s infinite;
+      box-shadow: 0 0 0 0 rgba(255, 62, 117, 0.7);
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(255, 62, 117, 0.7); }
+      100% { box-shadow: 0 0 0 18px rgba(255, 62, 117, 0); }
+    }
+
+    .score-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .score-fill {
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #34d399, #22d3ee);
+      transition: width 350ms ease;
+    }
+  </style>
 </head>
-<body class="p-4 md:p-10 min-h-screen flex flex-col items-center">
+<body class="px-4 py-6 md:px-8 md:py-10">
+  <main class="max-w-6xl mx-auto space-y-6">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-3xl md:text-4xl font-black tracking-tight">Story<span class="text-cyan-300">Coach</span></h1>
+        <p class="text-gray-300 mt-1">Zero-setup local coaching + optional Gemini Flash and AI transcription.</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs mono">
+        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span id="statusText" class="text-gray-300">READY</span>
+      </div>
+    </header>
 
-    <div class="w-full max-w-4xl flex justify-between items-center mb-12">
-        <div class="font-black text-2xl tracking-tighter uppercase italic">
-            Story<span class="neon-text">Coach</span> <span class="text-xs font-mono not-italic text-gray-500">v3.0.K</span>
+    <section class="glass rounded-2xl p-5 md:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="font-bold text-lg">Practice Prompt</h2>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <button id="rerollPromptBtn" class="pill px-3 py-1.5 rounded-full hover:bg-white/10 transition">New Prompt</button>
+          <select id="promptCategory" class="pill rounded-full px-3 py-1.5">
+            <option value="all">All</option>
+            <option value="interview">Interview</option>
+            <option value="founder">Founder</option>
+            <option value="sales">Sales</option>
+            <option value="leadership">Leadership</option>
+          </select>
         </div>
-        <div id="status" class="text-[10px] font-mono text-gray-500 flex items-center gap-2">
-            <div id="statusDot" class="w-2 h-2 rounded-full bg-red-500"></div>
-            OFFLINE_STATION
-        </div>
-    </div>
+      </div>
+      <p id="promptText" class="text-xl md:text-2xl font-semibold leading-snug"></p>
+    </section>
 
-    <div id="setup" class="glass p-8 rounded-2xl w-full max-w-md text-center">
-        <h2 class="text-xl font-bold mb-4">INITIALIZE COACH</h2>
-        <input type="password" id="key" placeholder="Enter Gemini API Key" class="w-full bg-black border border-gray-800 p-3 rounded-lg mb-4 text-center font-mono">
-        <button onclick="initApp()" class="w-full bg-white text-black font-bold py-3 rounded-lg hover:bg-cyan-400 transition">ACTIVATE SYSTEM</button>
-    </div>
+    <section class="grid grid-cols-1 xl:grid-cols-5 gap-6">
+      <div class="xl:col-span-2 space-y-6">
+        <div class="glass rounded-2xl p-5 md:p-6">
+          <h3 class="font-bold mb-2">Capture Story</h3>
+          <p class="text-sm text-gray-300 mb-4">Record audio, auto-transcribe it with your selected provider, then refine text before scoring.</p>
 
-    <div id="main" class="hidden w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-8">
-        
-        <div class="space-y-6">
-            <div class="glass p-6 rounded-2xl">
-                <label class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4 block">Current Prompt</label>
-                <div id="prompt" class="text-2xl font-bold leading-tight">"Tell a story about a time you had to pivot mid-project."</div>
-                <button onclick="newPrompt()" class="mt-4 text-xs text-cyan-400 font-mono hover:underline">RE-ROLL PROMPT</button>
-            </div>
+          <div class="flex flex-wrap items-center gap-3 mb-3">
+            <button id="recordBtn" class="bg-white text-black font-bold px-4 py-2 rounded-xl hover:scale-[1.02] transition">Start Recording</button>
+            <button id="clearBtn" class="pill px-4 py-2 rounded-xl">Clear</button>
+            <span id="timer" class="mono text-sm text-cyan-200">00:00</span>
+          </div>
 
-            <div class="flex flex-col items-center glass p-10 rounded-2xl relative overflow-hidden">
-                <button id="micBtn" class="w-24 h-24 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition active:scale-95 shadow-2xl">
-                    <svg id="micIcon" class="w-10 h-10" fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4z"></path><path d="M4 8a1 1 0 012 0v1a4 4 0 008 0V8a1 1 0 112 0v1a6 6 0 11-12 0V8z"></path></svg>
-                </button>
-                <div id="timer" class="mt-6 font-mono text-2xl font-bold">00:00</div>
-                <p id="hint" class="text-gray-500 text-xs mt-2 uppercase font-mono">Press to start "Kallaway" Analysis</p>
-            </div>
+          <p id="recordHint" class="mono text-xs text-gray-400 mb-3">Idle.</p>
+
+          <label for="transcript" class="mono text-xs text-gray-400">Transcript</label>
+          <textarea id="transcript" class="mt-2 w-full h-48 rounded-xl bg-black/40 border border-white/15 p-3 text-sm leading-relaxed" placeholder="Tell your story here. Include context, conflict, turning point, and a clear ending."></textarea>
+
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button id="localAnalyzeBtn" class="bg-cyan-300 text-black font-semibold px-4 py-2 rounded-xl hover:bg-cyan-200">Analyze (Local)</button>
+            <button id="geminiAnalyzeBtn" class="pill px-4 py-2 rounded-xl">Analyze (Gemini Flash)</button>
+          </div>
         </div>
 
-        <div class="glass rounded-2xl p-6 flex flex-col min-h-[400px]">
-            <div class="flex justify-between items-center mb-6 border-b border-gray-800 pb-4">
-                <h3 class="font-bold uppercase tracking-widest text-sm">Session Feedback</h3>
-                <div id="thinking" class="hidden flex items-center gap-2">
-                    <div class="w-2 h-2 bg-cyan-400 rounded-full animate-ping"></div>
-                    <span class="text-[10px] font-mono text-cyan-400">ANALYZING RHYTHM...</span>
-                </div>
-            </div>
-            <div id="feedback" class="font-mono text-sm text-gray-400 space-y-4 leading-relaxed">
-                Waiting for audio input...
-            </div>
+        <details class="glass rounded-2xl p-5 md:p-6" open>
+          <summary class="cursor-pointer font-bold">AI Settings</summary>
+
+          <h4 class="font-semibold mt-3 mb-2">Gemini Flash (analysis)</h4>
+          <div class="grid gap-2">
+            <input id="geminiApiKey" type="password" class="w-full rounded-lg bg-black/40 border border-white/15 p-2 text-sm mono" placeholder="Gemini API key" />
+            <input id="geminiModel" class="w-full rounded-lg bg-black/40 border border-white/15 p-2 text-sm mono" value="gemini-2.0-flash" />
+            <p class="text-xs text-gray-400">Uses Gemini REST API: <span class="mono">models/{model}:generateContent</span>.</p>
+          </div>
+
+          <h4 class="font-semibold mt-4 mb-2">Transcription Provider</h4>
+          <div class="grid gap-2">
+            <select id="transcriptionMode" class="pill rounded-lg px-3 py-2 text-sm">
+              <option value="browser">Browser Speech API (free)</option>
+              <option value="openai_compat">OpenAI / Whisper-compatible endpoint</option>
+              <option value="gemini">Gemini Audio (generateContent)</option>
+              <option value="custom">Custom endpoint (ex: Wispr Flow via your proxy)</option>
+            </select>
+            <input id="transcriptionEndpoint" class="w-full rounded-lg bg-black/40 border border-white/15 p-2 text-sm mono" value="https://api.openai.com/v1/audio/transcriptions" />
+            <input id="transcriptionModel" class="w-full rounded-lg bg-black/40 border border-white/15 p-2 text-sm mono" value="gpt-4o-mini-transcribe" />
+            <input id="transcriptionApiKey" type="password" class="w-full rounded-lg bg-black/40 border border-white/15 p-2 text-sm mono" placeholder="Transcription API key" />
+            <p class="text-xs text-gray-400">For Wispr Flow, set mode to custom and paste your own endpoint/key format if exposed by your account.</p>
+          </div>
+
+          <p class="text-xs text-gray-400 mt-3">Settings are saved in your browser's localStorage.</p>
+        </details>
+      </div>
+
+      <div class="xl:col-span-3 space-y-6">
+        <div class="glass rounded-2xl p-5 md:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h3 class="font-bold">Scoreboard</h3>
+            <span id="overallScore" class="mono text-sm pill rounded-full px-3 py-1">Overall: —</span>
+          </div>
+          <div id="scoreRows" class="space-y-3"></div>
         </div>
-    </div>
 
-    <script type="module">
-        import { GoogleGenerativeAI } from "@google/generative-ai";
+        <div class="glass rounded-2xl p-5 md:p-6">
+          <h3 class="font-bold mb-3">Coach Feedback</h3>
+          <div id="feedback" class="text-sm text-gray-200 leading-relaxed space-y-3">
+            <p>Run an analysis to get tactical feedback on your hook, structure, emotional arc, and ending.</p>
+          </div>
+        </div>
 
-        let ai, model, mediaRecorder, chunks = [];
-        let timer, seconds = 0;
+        <div class="glass rounded-2xl p-5 md:p-6">
+          <div class="flex items-center justify-between gap-3 mb-3">
+            <h3 class="font-bold">Session History</h3>
+            <button id="clearHistoryBtn" class="pill px-3 py-1 rounded-full text-xs">Clear</button>
+          </div>
+          <ul id="historyList" class="space-y-2 text-sm text-gray-200"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
 
-        // SYSTEM INSTRUCTIONS (Kallaway's Principles)
-        const systemPrompt = `
-            You are a 2026-era Storytelling Coach. You judge audio based on Kallaway's 6 Storytelling Principles:
-            1. THE DANCE: Use 'But/Therefore' logic. No 'And Then'.
-            2. RHYTHM: Sentence length variety.
-            3. TONE: Conversational, friend-to-friend.
-            4. DIRECTION: Memorable ending (The Last Dab).
-            5. LENS: Unique angle on a topic.
-            6. THE HOOK: Punchy first 3 seconds.
+  <script>
+    const prompts = [
+      { category: 'interview', text: 'Tell me about a time you had to change direction under pressure.' },
+      { category: 'interview', text: 'Describe a failure that taught you something you now use every week.' },
+      { category: 'founder', text: 'Pitch why this company should exist now, and why you are the team to build it.' },
+      { category: 'founder', text: 'Tell the story of your first real customer and what you learned.' },
+      { category: 'sales', text: 'Describe a time you turned a skeptical buyer into an advocate.' },
+      { category: 'sales', text: 'Explain your product as if the buyer has never heard of your category.' },
+      { category: 'leadership', text: 'Tell a story about giving hard feedback that improved someone’s performance.' },
+      { category: 'leadership', text: 'Share a moment when you made the wrong call and how you repaired trust.' }
+    ];
 
-            Evaluate the audio and provide a strict, tactical critique. 
-            Highlight the specific principle they missed. Be brief but brutal.
+    const scoringDimensions = [
+      { key: 'hook', label: 'Hook Strength' },
+      { key: 'structure', label: 'Structure (Context → Conflict → Change)' },
+      { key: 'specificity', label: 'Specificity & Detail' },
+      { key: 'emotion', label: 'Emotional Signal' },
+      { key: 'pacing', label: 'Pacing & Rhythm' },
+      { key: 'ending', label: 'Ending Clarity' }
+    ];
+
+    const byId = (id) => document.getElementById(id);
+
+    let recognition;
+    let mediaRecorder;
+    let mediaStream;
+    let audioChunks = [];
+    let isRecording = false;
+    let seconds = 0;
+    let timerInterval;
+
+    function init() {
+      loadSettings();
+      renderPrompt();
+      renderScores(null);
+      renderHistory();
+      wireEvents();
+      initSpeechRecognition();
+      updateTranscriptionUiHint();
+    }
+
+    function setStatus(text, colorClass = 'bg-emerald-400') {
+      byId('statusText').textContent = text;
+      byId('statusDot').className = `w-2.5 h-2.5 rounded-full ${colorClass}`;
+    }
+
+    function wireEvents() {
+      byId('rerollPromptBtn').addEventListener('click', renderPrompt);
+      byId('promptCategory').addEventListener('change', renderPrompt);
+      byId('recordBtn').addEventListener('click', toggleRecording);
+      byId('clearBtn').addEventListener('click', () => {
+        byId('transcript').value = '';
+        byId('feedback').innerHTML = '<p>Transcript cleared.</p>';
+      });
+      byId('localAnalyzeBtn').addEventListener('click', runLocalAnalysis);
+      byId('geminiAnalyzeBtn').addEventListener('click', runGeminiAnalysis);
+      byId('clearHistoryBtn').addEventListener('click', () => {
+        localStorage.removeItem('storyCoachHistory');
+        renderHistory();
+      });
+
+      ['geminiApiKey', 'geminiModel', 'transcriptionMode', 'transcriptionEndpoint', 'transcriptionModel', 'transcriptionApiKey']
+        .forEach((id) => byId(id).addEventListener('input', () => {
+          saveSettings();
+          if (id === 'transcriptionMode') updateTranscriptionUiHint();
+        }));
+    }
+
+    function updateTranscriptionUiHint() {
+      const mode = byId('transcriptionMode').value;
+      const hintMap = {
+        browser: 'Browser Speech API mode: transcribes as you speak.',
+        openai_compat: 'OpenAI/Whisper mode: records audio, then uploads for transcription after stop.',
+        gemini: 'Gemini audio mode: records audio, then sends to Gemini for transcription after stop.',
+        custom: 'Custom mode: records audio and posts multipart form-data to your endpoint.'
+      };
+      byId('recordHint').textContent = hintMap[mode] || 'Idle.';
+    }
+
+    function renderPrompt() {
+      const category = byId('promptCategory').value;
+      const choices = category === 'all' ? prompts : prompts.filter((p) => p.category === category);
+      const pick = choices[Math.floor(Math.random() * choices.length)];
+      byId('promptText').textContent = `“${pick.text}”`;
+    }
+
+    function renderScores(result) {
+      const container = byId('scoreRows');
+      container.innerHTML = '';
+
+      scoringDimensions.forEach((dimension) => {
+        const value = result ? Math.round(result.scores[dimension.key]) : 0;
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-sm text-gray-200">${dimension.label}</span>
+            <span class="mono text-xs text-gray-300">${result ? value : '—'}/100</span>
+          </div>
+          <div class="score-bar"><div class="score-fill" style="width:${result ? value : 0}%"></div></div>
         `;
+        container.appendChild(row);
+      });
 
-        window.initApp = () => {
-            const key = document.getElementById('key').value;
-            if(!key) return;
-            ai = new GoogleGenerativeAI(key);
-            // Using 3.0 Flash with System Instructions
-            model = ai.getGenerativeModel({ 
-                model: "gemini-3-flash-preview",
-                systemInstruction: systemPrompt 
-            });
-            document.getElementById('setup').classList.add('hidden');
-            document.getElementById('main').classList.remove('hidden');
-            document.getElementById('statusDot').className = "w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_10px_#00f3ff]";
-            document.getElementById('status').innerText = "STATION_ACTIVE";
-        };
+      byId('overallScore').textContent = `Overall: ${result ? result.overall : '—'}`;
+    }
 
-        const micBtn = document.getElementById('micBtn');
-        let isRecording = false;
+    function initSpeechRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) return;
 
-        micBtn.onclick = async () => {
-            if(!isRecording) {
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                mediaRecorder = new MediaRecorder(stream);
-                chunks = [];
-                mediaRecorder.ondataavailable = e => chunks.push(e.data);
-                mediaRecorder.onstop = () => processAudio();
-                mediaRecorder.start();
-                
-                isRecording = true;
-                micBtn.classList.add('record-pulse');
-                startTimer();
-            } else {
-                mediaRecorder.stop();
-                isRecording = false;
-                micBtn.classList.remove('record-pulse');
-                stopTimer();
+      recognition = new SpeechRecognition();
+      recognition.lang = 'en-US';
+      recognition.interimResults = true;
+      recognition.continuous = true;
+
+      recognition.onresult = (event) => {
+        if (byId('transcriptionMode').value !== 'browser') return;
+
+        let finalText = '';
+        let interimText = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          if (event.results[i].isFinal) {
+            finalText += `${event.results[i][0].transcript} `;
+          } else {
+            interimText += event.results[i][0].transcript;
+          }
+        }
+
+        if (finalText) {
+          byId('transcript').value = `${byId('transcript').value} ${finalText}`.trim();
+        }
+
+        byId('recordHint').textContent = interimText ? `Listening… ${interimText}` : 'Listening…';
+      };
+
+      recognition.onend = () => {
+        if (isRecording && byId('transcriptionMode').value === 'browser') {
+          recognition.start();
+        }
+      };
+
+      recognition.onerror = (event) => {
+        byId('recordHint').textContent = `Browser speech error: ${event.error}. Try AI transcription mode.`;
+      };
+    }
+
+    async function toggleRecording() {
+      if (!isRecording) {
+        await startRecording();
+      } else {
+        await stopRecording();
+      }
+    }
+
+    async function startRecording() {
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (error) {
+        byId('feedback').innerHTML = `<p class="text-rose-300">Microphone access failed: ${error.message}</p>`;
+        return;
+      }
+
+      const supportedType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+      mediaRecorder = new MediaRecorder(mediaStream, supportedType ? { mimeType: supportedType } : undefined);
+      audioChunks = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunks.push(event.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        const mode = byId('transcriptionMode').value;
+        if (mode === 'browser') {
+          byId('recordHint').textContent = 'Recording stopped. Browser transcript is ready to edit.';
+          cleanupStream();
+          return;
+        }
+
+        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+        await runExternalTranscription(blob, mode);
+        cleanupStream();
+      };
+
+      mediaRecorder.start(250);
+      isRecording = true;
+      startTimer();
+      setStatus('RECORDING', 'bg-rose-400');
+      byId('recordBtn').textContent = 'Stop Recording';
+      byId('recordBtn').classList.add('recording', 'bg-rose-500', 'text-white');
+      byId('recordHint').textContent = 'Listening…';
+
+      if (byId('transcriptionMode').value === 'browser') {
+        if (!recognition) {
+          byId('recordHint').textContent = 'Browser Speech API unavailable. Switch to Gemini or custom transcription mode.';
+        } else {
+          recognition.start();
+        }
+      }
+    }
+
+    async function stopRecording() {
+      isRecording = false;
+      stopTimer();
+      byId('recordBtn').textContent = 'Start Recording';
+      byId('recordBtn').classList.remove('recording', 'bg-rose-500', 'text-white');
+
+      if (recognition) {
+        try { recognition.stop(); } catch (_) { /* noop */ }
+      }
+
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      } else {
+        cleanupStream();
+      }
+    }
+
+    function cleanupStream() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+      }
+      mediaStream = null;
+      setStatus('READY', 'bg-emerald-400');
+    }
+
+    async function runExternalTranscription(audioBlob, mode) {
+      byId('recordHint').textContent = 'Uploading audio for transcription…';
+      setStatus('TRANSCRIBING', 'bg-amber-300');
+
+      try {
+        let transcript = '';
+        if (mode === 'openai_compat') {
+          transcript = await transcribeOpenAiCompatible(audioBlob);
+        } else if (mode === 'gemini') {
+          transcript = await transcribeGemini(audioBlob);
+        } else {
+          transcript = await transcribeCustom(audioBlob);
+        }
+
+        if (!transcript.trim()) {
+          throw new Error('Transcription was empty.');
+        }
+
+        byId('transcript').value = `${byId('transcript').value}\n${transcript}`.trim();
+        byId('recordHint').textContent = 'Transcription complete. Review and edit your transcript.';
+        setStatus('TRANSCRIPT READY', 'bg-emerald-400');
+      } catch (error) {
+        byId('recordHint').textContent = `Transcription failed: ${error.message}`;
+        setStatus('TRANSCRIPTION FAILED', 'bg-rose-400');
+      }
+    }
+
+    async function transcribeOpenAiCompatible(audioBlob) {
+      const endpoint = byId('transcriptionEndpoint').value.trim();
+      const model = byId('transcriptionModel').value.trim();
+      const key = byId('transcriptionApiKey').value.trim();
+
+      if (!endpoint || !model || !key) {
+        throw new Error('Missing endpoint/model/key for OpenAI-compatible transcription.');
+      }
+
+      const formData = new FormData();
+      formData.append('file', new File([audioBlob], 'story.webm', { type: 'audio/webm' }));
+      formData.append('model', model);
+      formData.append('response_format', 'json');
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}` },
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error(`OpenAI-compatible transcription failed (${response.status}).`);
+      }
+
+      const data = await response.json();
+      return data.text || data.transcript || data.output_text || '';
+    }
+
+    async function transcribeGemini(audioBlob) {
+      const key = byId('geminiApiKey').value.trim();
+      const model = byId('geminiModel').value.trim() || 'gemini-2.0-flash';
+
+      if (!key) throw new Error('Gemini API key required for Gemini transcription mode.');
+
+      const base64 = await blobToBase64(audioBlob);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            role: 'user',
+            parts: [
+              { text: 'Transcribe this speech verbatim in plain text. No extra commentary.' },
+              { inlineData: { mimeType: 'audio/webm', data: base64 } }
+            ]
+          }]
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Gemini transcription failed (${response.status}).`);
+      }
+
+      const data = await response.json();
+      return extractGeminiText(data);
+    }
+
+    async function transcribeCustom(audioBlob) {
+      const endpoint = byId('transcriptionEndpoint').value.trim();
+      const model = byId('transcriptionModel').value.trim();
+      const key = byId('transcriptionApiKey').value.trim();
+
+      if (!endpoint) throw new Error('Custom endpoint is required.');
+
+      const formData = new FormData();
+      formData.append('file', new File([audioBlob], 'story.webm', { type: 'audio/webm' }));
+      if (model) formData.append('model', model);
+
+      const headers = {};
+      if (key) headers.Authorization = `Bearer ${key}`;
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error(`Custom transcription failed (${response.status}).`);
+      }
+
+      const text = await response.text();
+      try {
+        const data = JSON.parse(text);
+        return data.text || data.transcript || data.output_text || extractGeminiText(data) || '';
+      } catch (_) {
+        return text;
+      }
+    }
+
+    function startTimer() {
+      seconds = 0;
+      byId('timer').textContent = '00:00';
+      timerInterval = setInterval(() => {
+        seconds += 1;
+        const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const s = String(seconds % 60).padStart(2, '0');
+        byId('timer').textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+    }
+
+    function tokenize(text) {
+      return text.toLowerCase().match(/[a-z0-9']+/g) || [];
+    }
+
+    function splitSentences(text) {
+      return text
+        .split(/(?<=[.!?])\s+/)
+        .map((sentence) => sentence.trim())
+        .filter(Boolean);
+    }
+
+    function clampScore(value) {
+      return Math.max(0, Math.min(100, Math.round(value)));
+    }
+
+    function localScoreStory(text) {
+      const transcript = text.trim();
+      if (!transcript) throw new Error('Please add a transcript before analysis.');
+
+      const words = tokenize(transcript);
+      const sentences = splitSentences(transcript);
+      const firstSentence = (sentences[0] || '').toLowerCase();
+      const lastSentence = (sentences[sentences.length - 1] || '').toLowerCase();
+
+      const hookWords = ['one day', 'suddenly', 'i realized', 'within', 'when', 'the moment', 'unexpectedly'];
+      const conflictWords = ['but', 'however', 'except', 'until', 'problem', 'challenge', 'stuck'];
+      const turningWords = ['so', 'therefore', 'then i', 'i decided', 'that is why', 'from that day'];
+      const emotionWords = ['afraid', 'excited', 'frustrated', 'relieved', 'embarrassed', 'proud', 'nervous', 'surprised', 'angry', 'grateful'];
+      const sensoryWords = ['saw', 'heard', 'felt', 'smell', 'taste', 'cold', 'warm', 'loud', 'quiet', 'bright'];
+      const endingWords = ['learned', 'since then', 'that taught me', 'so now', 'the lesson', 'and that is'];
+
+      const wordCount = words.length;
+      const sentenceLengths = sentences.map((sentence) => tokenize(sentence).length).filter(Boolean);
+      const avgLength = sentenceLengths.reduce((a, b) => a + b, 0) / (sentenceLengths.length || 1);
+      const variance = sentenceLengths.reduce((acc, len) => acc + ((len - avgLength) ** 2), 0) / (sentenceLengths.length || 1);
+
+      const countContains = (arr, haystack) => arr.reduce((n, term) => n + (haystack.includes(term) ? 1 : 0), 0);
+      const numbers = (transcript.match(/\b\d+\b/g) || []).length;
+      const properNouns = (transcript.match(/\b[A-Z][a-z]{2,}\b/g) || []).length;
+
+      const hook = clampScore((firstSentence.length > 25 ? 30 : 12) + (countContains(hookWords, firstSentence) * 18) + (firstSentence.includes('?') ? 15 : 0) + (firstSentence.split(' ').length <= 16 ? 20 : 5));
+      const structure = clampScore((countContains(conflictWords, transcript.toLowerCase()) * 20) + (countContains(turningWords, transcript.toLowerCase()) * 20) + (sentences.length >= 4 ? 20 : 8) + (wordCount >= 80 ? 15 : 5));
+      const specificity = clampScore((numbers * 12) + (properNouns * 5) + (countContains(sensoryWords, transcript.toLowerCase()) * 10) + (wordCount >= 100 ? 15 : 5));
+      const emotion = clampScore((countContains(emotionWords, transcript.toLowerCase()) * 18) + (transcript.includes('!') ? 8 : 0) + (transcript.toLowerCase().includes('i felt') ? 22 : 8));
+      const pacing = clampScore((sentenceLengths.length >= 4 ? 20 : 8) + Math.min(45, variance * 1.8) + (avgLength >= 8 && avgLength <= 20 ? 25 : 12));
+      const ending = clampScore((countContains(endingWords, lastSentence) * 25) + (lastSentence.length > 24 ? 20 : 8) + (lastSentence.includes('so') || lastSentence.includes('because') ? 15 : 5) + (sentences.length >= 3 ? 20 : 10));
+
+      const scores = { hook, structure, specificity, emotion, pacing, ending };
+      const overall = Math.round(Object.values(scores).reduce((a, b) => a + b, 0) / scoringDimensions.length);
+      const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+      const strongest = sorted.slice(0, 2).map(([key]) => scoringDimensions.find((dim) => dim.key === key).label);
+      const weakest = sorted.slice(-2).map(([key]) => scoringDimensions.find((dim) => dim.key === key).label);
+
+      const tips = [];
+      if (hook < 60) tips.push('Open with a high-stakes moment in your first sentence.');
+      if (structure < 60) tips.push('Use clear transitions: “But…” and “So…” to show the turning point.');
+      if (specificity < 60) tips.push('Add names, numbers, locations, or sensory details to increase credibility.');
+      if (emotion < 60) tips.push('Say what you felt in the moment, not just what happened.');
+      if (pacing < 60) tips.push('Vary sentence length so delivery has more rhythm.');
+      if (ending < 60) tips.push('Close with a specific lesson, behavior change, or result.');
+
+      return { overall, scores, highlights: { strongest, weakest }, tips };
+    }
+
+    function renderFeedback(result, source = 'Local Coach') {
+      const tipItems = result.tips.length
+        ? `<ul class="list-disc pl-5 space-y-1">${result.tips.map((tip) => `<li>${tip}</li>`).join('')}</ul>`
+        : '<p>Strong across all dimensions. Next level: trim filler words and sharpen your final line.</p>';
+
+      byId('feedback').innerHTML = `
+        <p class="mono text-xs text-cyan-200">SOURCE: ${source.toUpperCase()}</p>
+        <p><strong>Strongest:</strong> ${result.highlights.strongest.join(', ')}</p>
+        <p><strong>Needs work:</strong> ${result.highlights.weakest.join(', ')}</p>
+        <div>
+          <p class="font-semibold mb-1">Action plan</p>
+          ${tipItems}
+        </div>
+      `;
+    }
+
+    function runLocalAnalysis() {
+      try {
+        const result = localScoreStory(byId('transcript').value);
+        renderScores(result);
+        renderFeedback(result, 'Local Coach');
+        saveHistory(result.overall);
+      } catch (error) {
+        byId('feedback').innerHTML = `<p class="text-rose-300">${error.message}</p>`;
+      }
+    }
+
+    async function runGeminiAnalysis() {
+      const transcript = byId('transcript').value.trim();
+      const key = byId('geminiApiKey').value.trim();
+      const model = byId('geminiModel').value.trim() || 'gemini-2.0-flash';
+
+      if (!transcript) {
+        byId('feedback').innerHTML = '<p class="text-rose-300">Please add a transcript first.</p>';
+        return;
+      }
+
+      if (!key) {
+        byId('feedback').innerHTML = '<p class="text-rose-300">Gemini API key is missing.</p>';
+        return;
+      }
+
+      setStatus('RUNNING GEMINI ANALYSIS...', 'bg-amber-300');
+      byId('feedback').innerHTML = '<p>Scoring with Gemini Flash...</p>';
+
+      const rubricPrompt = `You are an expert storytelling coach.\nScore the story from 0-100 on: hook, structure, specificity, emotion, pacing, ending.\nReturn strict JSON only and no markdown:\n{\n  "overall": number,\n  "scores": {"hook": number, "structure": number, "specificity": number, "emotion": number, "pacing": number, "ending": number},\n  "highlights": {"strongest": [string, string], "weakest": [string, string]},\n  "tips": [string, string, string]\n}\nStory:\n${transcript}`;
+
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: rubricPrompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: 'application/json'
             }
-        };
+          })
+        });
 
-        async function processAudio() {
-            document.getElementById('thinking').classList.remove('hidden');
-            document.getElementById('feedback').innerHTML = "Uploading to Gemini 3.0 clusters...";
-            
-            const blob = new Blob(chunks, { type: 'audio/mp3' });
-            const reader = new FileReader();
-            reader.readAsDataURL(blob);
-            reader.onloadend = async () => {
-                const base64Data = reader.result.split(',')[1];
-                
-                try {
-                    const result = await model.generateContent([
-                        "Analyze my story against the Kallaway Marking Key.",
-                        { inlineData: { mimeType: "audio/mp3", data: base64Data } }
-                    ]);
-                    document.getElementById('feedback').innerHTML = result.response.text();
-                } catch (e) {
-                    document.getElementById('feedback').innerText = "CRITICAL_ERROR: " + e.message;
-                } finally {
-                    document.getElementById('thinking').classList.add('hidden');
-                }
-            };
+        if (!response.ok) {
+          throw new Error(`Gemini request failed (${response.status}).`);
         }
 
-        window.newPrompt = () => {
-            const prompts = [
-                "Explain a hard concept to a 5-year old.",
-                "Tell a story about the first dollar you ever earned.",
-                "Describe a mistake that turned into a blessing.",
-                "Pitch a product that doesn't exist yet."
-            ];
-            document.getElementById('prompt').innerText = `"${prompts[Math.floor(Math.random()*prompts.length)]}"`;
-        };
+        const data = await response.json();
+        const raw = extractGeminiText(data);
+        const parsed = normalizeResultJson(raw);
 
-        function startTimer() {
-            seconds = 0;
-            timer = setInterval(() => {
-                seconds++;
-                const m = Math.floor(seconds/60).toString().padStart(2,'0');
-                const s = (seconds%60).toString().padStart(2,'0');
-                document.getElementById('timer').innerText = `${m}:${s}`;
-            }, 1000);
+        renderScores(parsed);
+        renderFeedback(parsed, `Gemini (${model})`);
+        saveHistory(parsed.overall);
+        setStatus('GEMINI ANALYSIS COMPLETE', 'bg-emerald-400');
+      } catch (error) {
+        byId('feedback').innerHTML = `<p class="text-rose-300">${error.message}</p><p class="mt-2">Fallback: run local analysis to keep practicing.</p>`;
+        setStatus('GEMINI ANALYSIS FAILED', 'bg-rose-400');
+      }
+    }
+
+    function extractGeminiText(payload) {
+      return payload?.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('\n').trim() || '';
+    }
+
+    function normalizeResultJson(value) {
+      let parsed;
+      if (typeof value === 'string') {
+        try {
+          parsed = JSON.parse(value);
+        } catch (_) {
+          const match = value.match(/\{[\s\S]*\}/);
+          if (!match) throw new Error('Could not parse model response as JSON.');
+          parsed = JSON.parse(match[0]);
         }
+      } else {
+        parsed = value;
+      }
 
-        function stopTimer() { clearInterval(timer); }
-    </script>
+      if (!parsed?.scores) throw new Error('Model response missing scores object.');
+      return parsed;
+    }
+
+    async function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64 = String(reader.result || '').split(',')[1] || '';
+          if (!base64) reject(new Error('Failed to encode audio.'));
+          resolve(base64);
+        };
+        reader.onerror = () => reject(new Error('Failed to read audio blob.'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function saveHistory(score) {
+      const item = { score, at: new Date().toLocaleString() };
+      const history = JSON.parse(localStorage.getItem('storyCoachHistory') || '[]');
+      history.unshift(item);
+      localStorage.setItem('storyCoachHistory', JSON.stringify(history.slice(0, 10)));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const history = JSON.parse(localStorage.getItem('storyCoachHistory') || '[]');
+      const el = byId('historyList');
+      el.innerHTML = '';
+
+      if (!history.length) {
+        el.innerHTML = '<li class="text-gray-400">No sessions yet.</li>';
+        return;
+      }
+
+      history.forEach((session, index) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-center justify-between gap-3 border border-white/10 rounded-lg p-2';
+        li.innerHTML = `<span>Session ${history.length - index}</span><span class="mono text-cyan-200">${session.score}/100</span><span class="text-xs text-gray-400">${session.at}</span>`;
+        el.appendChild(li);
+      });
+    }
+
+    function saveSettings() {
+      const settings = {
+        geminiApiKey: byId('geminiApiKey').value,
+        geminiModel: byId('geminiModel').value,
+        transcriptionMode: byId('transcriptionMode').value,
+        transcriptionEndpoint: byId('transcriptionEndpoint').value,
+        transcriptionModel: byId('transcriptionModel').value,
+        transcriptionApiKey: byId('transcriptionApiKey').value
+      };
+      localStorage.setItem('storyCoachSettings', JSON.stringify(settings));
+    }
+
+    function loadSettings() {
+      const settings = JSON.parse(localStorage.getItem('storyCoachSettings') || '{}');
+      if (settings.geminiApiKey) byId('geminiApiKey').value = settings.geminiApiKey;
+      if (settings.geminiModel) byId('geminiModel').value = settings.geminiModel;
+      if (settings.transcriptionMode) byId('transcriptionMode').value = settings.transcriptionMode;
+      if (settings.transcriptionEndpoint) byId('transcriptionEndpoint').value = settings.transcriptionEndpoint;
+      if (settings.transcriptionModel) byId('transcriptionModel').value = settings.transcriptionModel;
+      if (settings.transcriptionApiKey) byId('transcriptionApiKey').value = settings.transcriptionApiKey;
+    }
+
+    init();
+  </script>
 </body>
 </html>
